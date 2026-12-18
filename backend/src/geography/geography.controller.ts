@@ -1,5 +1,6 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { GeographyService } from './geography.service';
+import { JwtAuthGuard, Roles, RolesGuard } from '../auth/jwt.guard';
 
 @Controller('api/geography')
 export class GeographyController {
@@ -11,17 +12,29 @@ export class GeographyController {
   }
 
   @Get('years')
-  years() { return this.svc.listYears(); }
-}
+  years() {
+    return this.svc.listYears();
+  }
 
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('admin', 'editor')
-@Post('borders/import')
-importBorders(@Body() body: {
-  year: number; sourceUrl: string; sourceName: string;
-  license: string; features: any[];
-}) {
-  return this.svc.insertBatch(
-    body.year, body.features, body.sourceUrl, body.sourceName, body.license,
-  );
+  @Post('borders/import')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'editor')
+  importBorders(
+    @Body()
+    body: {
+      year: number;
+      sourceUrl: string;
+      sourceName: string;
+      license: string;
+      features: any[];
+    },
+  ) {
+    return this.svc.insertBatch(
+      body.year,
+      body.features,
+      body.sourceUrl,
+      body.sourceName,
+      body.license,
+    );
+  }
 }
