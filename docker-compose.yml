@@ -2,40 +2,55 @@ services:
   postgres:
     image: postgis/postgis:16-3.4
     environment:
-      POSTGRES_USER: atlas
-      POSTGRES_PASSWORD: atlas
-      POSTGRES_DB: atlas
-    ports: ["5432:5432"]
-    volumes: ["pgdata:/var/lib/postgresql/data"]
+      POSTGRES_USER: ${POSTGRES_USER:-atlas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-atlas}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U atlas"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-atlas} -d ${POSTGRES_DB:-atlas}"]
       interval: 5s
+      timeout: 5s
       retries: 10
 
   redis:
     image: redis:7-alpine
-    ports: ["6379:6379"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   backend:
     build: ./backend
     environment:
-      DATABASE_URL: postgres://atlas:atlas@postgres:5432/atlas
+      DATABASE_URL: postgres://${POSTGRES_USER:-atlas}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-atlas}
       REDIS_URL: redis://redis:6379
-      JWT_SECRET: dev-secret-change-me
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      TYPEORM_SYNCHRONIZE: ${TYPEORM_SYNCHRONIZE:-true}
       PORT: 3000
-      EUROPEANA_API_KEY: ""
-      BORDERS_SOURCE_URL: https://raw.githubusercontent.com/aourednik/historical-basemaps/master/geojson/world_{year}.geojson
-    ports: ["3000:3000"]
+      EUROPEANA_API_KEY: ${EUROPEANA_API_KEY:-}
+      BORDERS_SOURCE_URL: ${BORDERS_SOURCE_URL:-https://raw.githubusercontent.com/aourednik/historical-basemaps/master/geojson/world_{year}.geojson}
+    ports:
+      - "3000:3000"
     depends_on:
-      postgres: { condition: service_healthy }
-      redis: { condition: service_started }
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   frontend:
     build: ./frontend
     environment:
       VITE_API_URL: http://localhost:3000
-    ports: ["5173:5173"]
-    depends_on: [backend]
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
 
 volumes:
   pgdata:

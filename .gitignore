@@ -1,0 +1,23 @@
+# Dependencies and generated output
+**/node_modules/
+**/dist/
+**/coverage/
+**/.vite/
+**/build/
+
+# Local secrets and environment files
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Logs and local data
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+.vscode/
+.idea/

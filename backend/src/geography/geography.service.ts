@@ -16,7 +16,7 @@ export class GeographyService {
       .getMany();
 
     const targetYear = rows[0]?.year;
-    if (!targetYear) return { type: 'FeatureCollection', features: [], year: null };
+    if (targetYear == null) return { type: 'FeatureCollection', features: [], year: null };
 
     return {
       type: 'FeatureCollection',
