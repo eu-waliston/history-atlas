@@ -21,7 +21,8 @@ import { SeedService } from './seed';
         User, DateExpression, HistoricalRecord, Source, Citation, MediaAsset,
         RecordVersion, RawIngest, EditorialQueue, Border,
       ],
-      synchronize: true, // MVP dev; trocar por migrations em produção
+      // Schema synchronization is for local development only. Production must use migrations.
+      synchronize: process.env.TYPEORM_SYNCHRONIZE === 'true',
     }),
     BullModule.forRoot({
       connection: { url: process.env.REDIS_URL },
