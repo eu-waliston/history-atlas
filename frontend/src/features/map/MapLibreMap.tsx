@@ -29,12 +29,21 @@ export default function MapLibreMap({ year, events, selectedId, onSelect }: Prop
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
-    const map = new maplibregl.Map({ container: containerRef.current, style: BASE_STYLE,
-      center: [10, 25], zoom: 1.5, minZoom: 1, maxZoom: 12, attributionControl: true });
+    const map = new maplibregl.Map({
+      container: containerRef.current,
+      style: BASE_STYLE,
+      center: [10, 25],
+      zoom: 1.5,
+      minZoom: 1,
+      maxZoom: 12,
+    });
     mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl(), 'top-right');
     map.on('error', () => setMapError('Não foi possível carregar o mapa base.'));
-    return () => { map.remove(); mapRef.current = null; };
+    return () => {
+      map.remove();
+      mapRef.current = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -55,7 +64,9 @@ export default function MapLibreMap({ year, events, selectedId, onSelect }: Prop
           paint: { 'line-color': '#e0b44a', 'line-width': 1.1 } });
       };
       if (map.loaded()) apply(); else map.once('load', apply);
-    }).catch(() => { if (!cancelled) setMapError('Não foi possível carregar as fronteiras históricas.'); });
+    }).catch(() => {
+      if (!cancelled) setMapError('Não foi possível carregar as fronteiras históricas.');
+    });
     return () => { cancelled = true; };
   }, [year]);
 
@@ -67,7 +78,10 @@ export default function MapLibreMap({ year, events, selectedId, onSelect }: Prop
       features: events.filter(event => event.coords).map(event => ({
         type: 'Feature' as const,
         properties: { id: event.id, title: event.title, selected: event.id === selectedId },
-        geometry: { type: 'Point' as const, coordinates: [event.coords!.lon, event.coords!.lat] as [number, number] },
+        geometry: {
+          type: 'Point' as const,
+          coordinates: [event.coords!.lon, event.coords!.lat] as [number, number],
+        },
       })),
     };
     const apply = () => {
@@ -75,8 +89,12 @@ export default function MapLibreMap({ year, events, selectedId, onSelect }: Prop
       if (source) { source.setData(collection); return; }
       map.addSource('historical-events', { type: 'geojson', data: collection });
       map.addLayer({ id: 'historical-events-points', type: 'circle', source: 'historical-events',
-        paint: { 'circle-radius': ['case', ['==', ['get', 'selected'], true], 8, 5],
-          'circle-color': '#e0b44a', 'circle-stroke-color': '#111722', 'circle-stroke-width': 1.5 } });
+        paint: {
+          'circle-radius': ['case', ['==', ['get', 'selected'], true], 8, 5],
+          'circle-color': '#e0b44a',
+          'circle-stroke-color': '#111722',
+          'circle-stroke-width': 1.5,
+        } });
       map.on('click', 'historical-events-points', event => {
         const id = event.features?.[0]?.properties?.id;
         if (typeof id === 'string') onSelectRef.current(id);
@@ -89,7 +107,9 @@ export default function MapLibreMap({ year, events, selectedId, onSelect }: Prop
 
   return <div className="atlas-map-wrapper">
     <div ref={containerRef} className="atlas-map-instance" />
-    {borderYear !== null && <div className="atlas-map-attribution">Fronteiras: <strong>{borderYear}</strong> · historical-basemaps (CC-BY-SA)</div>}
+    {borderYear !== null && <div className="atlas-map-attribution">
+      Fronteiras: <strong>{borderYear}</strong> · historical-basemaps (CC-BY-SA)
+    </div>}
     {mapError && <div className="atlas-map-error">{mapError}</div>}
   </div>;
 }
