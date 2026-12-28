@@ -4,7 +4,7 @@ import { Repository } from 'typeorm';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { RawIngest, HistoricalRecord, DateExpression, Source, Citation } from '../entities';
-import { ADAPTERS } from './adapters';
+import { ADAPTERS } from './adapters/adapters';
 
 @Injectable()
 export class IngestionService {
@@ -19,7 +19,7 @@ export class IngestionService {
 
   private validate(provider: string, limit = 10) {
     if (!ADAPTERS.some(adapter => adapter.name === provider)) {
-      throw new BadRequestException(`Unknown provider: ${provider}`);
+      throw new BadRequestException('Unknown provider: ' + provider);
     }
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
       throw new BadRequestException('limit must be an integer between 1 and 50');
@@ -63,7 +63,7 @@ export class IngestionService {
         continue;
       }
 
-      const date = await this.dates.save(this.dates.create(item.date));
+      const date = await this.dates.save(this.dates.create(item.date as any));
       const record = await this.records.save(this.records.create({
         type: item.type || 'event',
         title: String(item.title).slice(0, 255),

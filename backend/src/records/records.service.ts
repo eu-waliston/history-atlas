@@ -15,7 +15,7 @@ export class RecordsService {
     @InjectRepository(DateExpression) private dates: Repository<DateExpression>,
     @InjectRepository(Citation) private citations: Repository<Citation>,
     @InjectRepository(Source) private sources: Repository<Source>,
-    @InjectRepository(RecordVersion) private versions: Repository<RecordVersion>,
+    @InjectRepository(RecordVersion) private recordVersions: Repository<RecordVersion>,
     @InjectRepository(MediaAsset) private media: Repository<MediaAsset>,
   ) {}
 
@@ -28,7 +28,6 @@ export class RecordsService {
     if (q.theme) qb.andWhere(':theme = ANY(r.themes)', { theme: q.theme });
     if (q.status) qb.andWhere('r.editorialStatus = :status', { status: q.status });
     if (q.text?.trim()) qb.andWhere('(r.title ILIKE :text OR r.summary ILIKE :text)', { text: '%' + q.text.trim().slice(0, 120) + '%' });
-    // Inclusive overlap means long-lived entities remain visible inside the requested window.
     if (q.from !== undefined) qb.andWhere('COALESCE(d.endYear, d.yearValue, d.startYear) >= :from', { from: q.from });
     if (q.to !== undefined) qb.andWhere('COALESCE(d.startYear, d.yearValue, d.endYear) <= :to', { to: q.to });
     qb.orderBy('COALESCE(d.startYear, d.yearValue, d.endYear)', 'ASC')
@@ -55,7 +54,7 @@ export class RecordsService {
     const [citations, media, versionCount] = await Promise.all([
       this.citations.find({ where: { recordId: record.id }, relations: ['source'] }),
       this.media.find({ where: { recordId: record.id } }),
-      this.versions.count({ where: { recordId: record.id } }),
+      this.recordVersions.count({ where: { recordId: record.id } }),
     ]);
     const date = record.dateExpression;
     const start = date?.startYear ?? date?.yearValue ?? date?.endYear;
@@ -97,7 +96,7 @@ export class RecordsService {
     if (data.date.startYear != null && data.date.endYear != null && data.date.startYear > data.date.endYear) throw new BadRequestException('date startYear must be before endYear');
     const coords = data.coords;
     if (coords && (!Number.isFinite(coords.lon) || !Number.isFinite(coords.lat) || coords.lon < -180 || coords.lon > 180 || coords.lat < -90 || coords.lat > 90)) throw new BadRequestException('coordinates are invalid');
-    const date = await this.dates.save(this.dates.create(data.date));
+    const date = await this.dates.save(this.dates.create(data.date as any));
     const record = await this.records.save(this.records.create({
       type: String(data.type || 'event').slice(0, 80), title: data.title.trim().slice(0, 255),
       summary: typeof data.summary === 'string' ? data.summary.slice(0, 5000) : undefined,
@@ -140,7 +139,11 @@ export class RecordsService {
     if (nextStatus !== record.editorialStatus && !transitions[record.editorialStatus]?.includes(nextStatus)) {
       throw new BadRequestException('Invalid status transition: ' + record.editorialStatus + ' → ' + nextStatus);
     }
-    await this.versions.save(this.versions.create({
+    if (['verified', 'published'].includes(nextStatus) && nextStatus !== record.editorialStatus) {
+      const citationCount = await this.citations.count({ where: { recordId: record.id } });
+      if (!citationCount) throw new BadRequestException('At least one source citation is required before verification');
+    }
+    await this.recordVersions.save(this.recordVersions.create({
       recordId: record.id, versionNumber: record.version, snapshot: await this.decorate(record),
       changeDescription: String(reason || 'update').slice(0, 2000), changedBy: userId,
     }));
@@ -156,7 +159,7 @@ export class RecordsService {
 
   async versions(id: string) {
     await this.findOne(id);
-    const versions = await this.versions.find({ where: { recordId: id }, order: { versionNumber: 'DESC' } });
+    const versions = await this.recordVersions.find({ where: { recordId: id }, order: { versionNumber: 'DESC' } });
     return versions.map(version => ({
       id: version.id, versionNumber: version.versionNumber, changeDescription: version.changeDescription,
       changedBy: version.changedBy, createdAt: version.createdAt, snapshot: version.snapshot,
