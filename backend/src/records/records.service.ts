@@ -96,7 +96,8 @@ export class RecordsService {
     if (data.date.startYear != null && data.date.endYear != null && data.date.startYear > data.date.endYear) throw new BadRequestException('date startYear must be before endYear');
     const coords = data.coords;
     if (coords && (!Number.isFinite(coords.lon) || !Number.isFinite(coords.lat) || coords.lon < -180 || coords.lon > 180 || coords.lat < -90 || coords.lat > 90)) throw new BadRequestException('coordinates are invalid');
-    const date = await this.dates.save(this.dates.create(data.date as any));
+    const dateInput: Partial<DateExpression> = data.date as Partial<DateExpression>;
+    const date = await this.dates.save(this.dates.create(dateInput));
     const record = await this.records.save(this.records.create({
       type: String(data.type || 'event').slice(0, 80), title: data.title.trim().slice(0, 255),
       summary: typeof data.summary === 'string' ? data.summary.slice(0, 5000) : undefined,

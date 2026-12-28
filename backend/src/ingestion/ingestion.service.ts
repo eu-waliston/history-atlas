@@ -18,20 +18,14 @@ export class IngestionService {
   ) {}
 
   private validate(provider: string, limit = 10) {
-    if (!ADAPTERS.some(adapter => adapter.name === provider)) {
-      throw new BadRequestException('Unknown provider: ' + provider);
-    }
-    if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
-      throw new BadRequestException('limit must be an integer between 1 and 50');
-    }
+    if (!ADAPTERS.some(adapter => adapter.name === provider)) throw new BadRequestException('Unknown provider: ' + provider);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new BadRequestException('limit must be an integer between 1 and 50');
   }
 
   async enqueue(provider: string, q?: string, limit = 10) {
     this.validate(provider, limit);
     const job = await this.queue.add('fetch', { provider, q, limit }, {
-      removeOnComplete: 100,
-      removeOnFail: 500,
-      attempts: 3,
+      removeOnComplete: 100, removeOnFail: 500, attempts: 3,
       backoff: { type: 'exponential', delay: 3000 },
     });
     return { queued: true, jobId: job.id };
@@ -47,23 +41,16 @@ export class IngestionService {
     for (const item of normalized) {
       if (!item.externalId || !item.title || !item.date) continue;
       await this.raw.save(this.raw.create({
-        provider,
-        externalId: item.externalId,
-        rawPayload: item.raw,
-        adapterVersion: '1',
-        fetchedAt: new Date(),
-        processedAt: new Date(),
+        provider, externalId: item.externalId, rawPayload: item.raw,
+        adapterVersion: '1', fetchedAt: new Date(), processedAt: new Date(),
       }));
-
       const exists = await this.records.findOne({
         where: { externalProvider: provider, externalId: item.externalId },
       });
-      if (exists) {
-        skipped.push(item.externalId);
-        continue;
-      }
+      if (exists) { skipped.push(item.externalId); continue; }
 
-      const date = await this.dates.save(this.dates.create(item.date as any));
+      const dateInput: Partial<DateExpression> = item.date;
+      const date = await this.dates.save(this.dates.create(dateInput));
       const record = await this.records.save(this.records.create({
         type: item.type || 'event',
         title: String(item.title).slice(0, 255),
@@ -73,9 +60,7 @@ export class IngestionService {
         themes: Array.isArray(item.themes) ? item.themes : [],
         editorialStatus: 'imported',
         dateExpression: date,
-        geom: item.coords
-          ? { type: 'Point', coordinates: [item.coords.lon, item.coords.lat] }
-          : undefined,
+        geom: item.coords ? { type: 'Point', coordinates: [item.coords.lon, item.coords.lat] } : undefined,
         externalProvider: provider,
         externalId: item.externalId,
         license: item.license,
@@ -86,17 +71,11 @@ export class IngestionService {
         const source = await this.sources.save(this.sources.create({
           sourceType: (citation.type as any) || 'database',
           title: String(citation.title || 'External source').slice(0, 255),
-          author: citation.author,
-          institution: citation.institution,
-          publicationYear: citation.year,
-          url: citation.url,
-          license: citation.license,
-          rightsStatus: (citation.rightsStatus as any) || 'unknown',
+          author: citation.author, institution: citation.institution,
+          publicationYear: citation.year, url: citation.url,
+          license: citation.license, rightsStatus: (citation.rightsStatus as any) || 'unknown',
         }));
-        await this.citations.save(this.citations.create({
-          recordId: record.id,
-          sourceId: source.id,
-        }));
+        await this.citations.save(this.citations.create({ recordId: record.id, sourceId: source.id }));
       }
       created.push(record.id);
     }
