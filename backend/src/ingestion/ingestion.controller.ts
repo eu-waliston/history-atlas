@@ -10,11 +10,11 @@ export class IngestionController {
 
   @Post('enqueue')
   enqueue(@Body() body: { provider: string; q?: string; limit?: number }) {
-    return this.svc.enqueue(body.provider, body.q, body.limit);
+    return this.svc.enqueue(body?.provider, body?.q, body?.limit ?? 10);
   }
 
   @Post('run-now')
   run(@Body() body: { provider: string; q?: string; limit?: number }) {
-    return this.svc.run(body.provider, body.q, body.limit);
+    return this.svc.run(body?.provider, body?.q, body?.limit ?? 10);
   }
 }

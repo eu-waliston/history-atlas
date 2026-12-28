@@ -1,4 +1,4 @@
-const API = (import.meta as any).env.VITE_API_URL || 'http://localhost:3000';
+const API = (import.meta as any).env.VITE_API_URL ?? '';
 
 export async function api<T = any>(path: string, init: RequestInit = {}): Promise<T> {
   const token = localStorage.getItem('atlas_token');
@@ -6,10 +6,15 @@ export async function api<T = any>(path: string, init: RequestInit = {}): Promis
     'Content-Type': 'application/json',
     ...(init.headers as Record<string, string> || {}),
   };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-  const res = await fetch(`${API}${path}`, { ...init, headers });
-  if (!res.ok) throw new Error(await res.text());
-  return res.json();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(`${API}${path}`, { ...init, headers });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(detail || `Request failed (${response.status})`);
+  }
+  if (response.status === 204) return undefined as T;
+  return response.json();
 }
 
 export type RecordT = {
@@ -26,14 +31,18 @@ export type RecordT = {
   license?: string;
   rightsStatus: string;
   date: {
-    display: string; start: number; end: number;
-    precision: string; originalText?: string;
+    display: string;
+    start: number;
+    end: number;
+    precision: string;
+    originalText?: string;
   } | null;
   coords: { lon: number; lat: number } | null;
   sources: Array<{
     type: string; title: string; author?: string;
     institution?: string; year?: number; url?: string;
     license?: string; rightsStatus: string;
+    claimText?: string; locator?: string;
   }>;
   media: Array<{
     mediaType: string; url: string; license?: string;
