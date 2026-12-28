@@ -11,20 +11,26 @@ export function useAuth() {
 
   useEffect(() => {
     const token = localStorage.getItem('atlas_token');
-    if (!token) { setState({ user: null, ready: true }); return; }
+    if (!token) {
+      setState({ user: null, ready: true });
+      return;
+    }
     api('/api/auth/me')
       .then(user => setState({ user, ready: true }))
-      .catch(() => { localStorage.removeItem('atlas_token'); setState({ user: null, ready: true }); });
+      .catch(() => {
+        localStorage.removeItem('atlas_token');
+        setState({ user: null, ready: true });
+      });
   }, []);
 
   async function login(email: string, password: string) {
-    const res = await api<{ token: string; user: any }>('/api/auth/login', {
+    const response = await api<{ token: string; user: any }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    localStorage.setItem('atlas_token', res.token);
-    setState({ user: res.user, ready: true });
-    return res.user;
+    localStorage.setItem('atlas_token', response.token);
+    setState({ user: response.user, ready: true });
+    return response.user;
   }
 
   function logout() {
